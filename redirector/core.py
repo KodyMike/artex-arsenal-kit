@@ -93,7 +93,23 @@ def audit_log(cfg, action, args, ok, status, summary, duration_ms):
         pass
 
 
+def _normalize_ip(ip):
+    """Collapse IPv4-mapped / 6to4 / Teredo IPv6 forms to the embedded IPv4 so
+    scope and private-address checks cannot be bypassed by an alternate
+    encoding of the same address (e.g. ::ffff:127.0.0.1 for loopback)."""
+    if ip.version == 6:
+        for attr in ("ipv4_mapped", "sixtofour"):
+            embedded = getattr(ip, attr, None)
+            if embedded is not None:
+                return embedded
+        teredo = getattr(ip, "teredo", None)
+        if teredo:
+            return teredo[1]
+    return ip
+
+
 def _is_private_ip(ip):
+    ip = _normalize_ip(ip)
     return (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast
             or ip.is_reserved or ip.is_unspecified)
 
@@ -107,20 +123,27 @@ def check_host_scope(host, cfg):
     scope_cidrs = [str(c) for c in (cfg.get("scope_cidrs") or []) if str(c).strip()]
     try:
         ip = ipaddress.ip_address(host)
+    except ValueError:
+        ip = None
+    if ip is not None:
+        ip = _normalize_ip(ip)
+        # 0.0.0.0 / :: (and IPv4-mapped forms of them) are never a legitimate
+        # remote target and must stay unreachable even when allow_private is set
+        # or a broad CIDR such as 0.0.0.0/0 is in scope.
+        if ip.is_unspecified:
+            raise ScopeError("unspecified address %s is not allowed" % host)
         if scope_cidrs:
             for cidr in scope_cidrs:
                 try:
                     net = ipaddress.ip_network(cidr, strict=False)
-                    if ip in net:
-                        return True
                 except Exception:
                     continue
+                if ip.version == net.version and ip in net:
+                    return True
             raise ScopeError("IP %s is outside scope_cidrs" % host)
         if _is_private_ip(ip) and not allow_private:
-            raise ScopeError("private/loopback/link-local IP %s is not allowed (set allow_private or scope_cidrs)" % host)
+            raise ScopeError("private/loopback/link-local/mapped IP %s is not allowed (set allow_private or scope_cidrs)" % host)
         return True
-    except ValueError:
-        pass
     low = host.lower().rstrip(".")
     if scope_domains:
         if any(low == d or low.endswith("." + d) for d in scope_domains):
@@ -243,8 +266,8 @@ def do_exec(payload, cfg):
     elif command:
         if not isinstance(command, str):
             return 400, {"ok": False, "error": "command must be a string"}
-        if not bool(cfg.get("allow_shell", True)):
-            return 403, {"ok": False, "error": "shell commands are disabled (allow_shell=false); use argv"}
+        if not bool(cfg.get("allow_shell", False)):
+            return 403, {"ok": False, "error": "shell commands are disabled (allow_shell defaults to false; opt in with allow_shell=true, or pass argv)"}
         args = command
         cmd_text = command
         shell = True
