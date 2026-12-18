@@ -10,7 +10,10 @@ permissions:
 
 jobs:
   validate-and-test:
-    runs-on: ubuntu-latest
+    # Pinned to the 22.04 LTS image: ubuntu-latest has rolled to 26.04, whose
+    # setup-python manifest no longer ships a prebuilt CPython 3.9 (x64), and the
+    # kit targets Python 3.9+. 22.04 provides the full 3.9..3.12 range.
+    runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
