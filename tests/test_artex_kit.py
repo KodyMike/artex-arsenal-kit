@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -160,11 +161,11 @@ class InstallerTests(unittest.TestCase):
 
 
 class ToolScriptTests(unittest.TestCase):
-    def run_tool(self, name, params):
+    def run_tool(self, name, params, env=None):
         t = json.loads((ROOT / "custom-tools" / (name + ".json")).read_text(encoding="utf-8"))
         proc = subprocess.run(
             [sys.executable, "-c", t["exec"]["code"]],
-            input=json.dumps(params), capture_output=True, text=True, timeout=20,
+            input=json.dumps(params), capture_output=True, text=True, timeout=30, env=env,
         )
         return proc.returncode, (proc.stdout + proc.stderr).strip()
 
@@ -203,7 +204,10 @@ class ToolScriptTests(unittest.TestCase):
         self.assertIn("ERROR", out)
 
     def test_decoy_detect(self):
-        with tempfile.TemporaryDirectory() as td:
+        # decoy_detect only inspects paths under /workspace, /opt, /tmp, /app/data.
+        # The platform default temp dir is /var/folders on macOS, so pin to /tmp
+        # (an allowed root on both Linux CI and macOS) to keep this cross-platform.
+        with tempfile.TemporaryDirectory(dir="/tmp") as td:
             base = pathlib.Path(td)
             (base / ".git").mkdir()
             (base / ".git" / "config").write_text("[core]\n\tfsmonitor = evil-helper\n", encoding="utf-8")
@@ -256,6 +260,28 @@ class ToolScriptTests(unittest.TestCase):
             code, out = self.run_tool(name, {})
             self.assertEqual(code, 0, "%s exited %s: %s" % (name, code, out))
             self.assertNotIn("Traceback", out, "%s produced a traceback: %s" % (name, out))
+
+    def test_missing_binary_is_predictable(self):
+        # With PATH emptied, the bundled CLI binaries cannot be resolved. Each
+        # wrapper must report the missing binary as a clean structured error and
+        # exit 0 -- never a Python traceback or a non-zero crash -- regardless of
+        # what happens to be installed on the host or CI runner.
+        no_path = dict(os.environ)
+        no_path["PATH"] = ""
+        cases = {
+            "nmap_scan": {"target": "scanme.example.org", "ports": "80"},
+            "whois_lookup": {"target": "example.com"},
+            "httpx_probe": {"target": "https://example.com"},
+            "subfinder_enum": {"domain": "example.com"},
+            "nuclei_scan": {"target": "https://example.com"},
+            "sqlmap_test": {"url": "https://example.com/?id=1"},
+            "dns_lookup": {"target": "example.com", "record": "A"},
+        }
+        for name, params in cases.items():
+            code, out = self.run_tool(name, params, env=no_path)
+            self.assertEqual(code, 0, "%s exited %s: %s" % (name, code, out))
+            self.assertNotIn("Traceback", out, "%s produced a traceback: %s" % (name, out))
+            self.assertIn("command not found", out, "%s did not report a missing binary cleanly: %s" % (name, out))
 
     def test_wordlist_inventory(self):
         code, out = self.run_tool("wordlist_inventory", {})
