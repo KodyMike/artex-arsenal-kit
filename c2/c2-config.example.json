@@ -1,46 +1,58 @@
 {
+  "_comment": "Copy to c2-config.json and fill in. Only Sliver works out of the box (it drives the real sliver-client). Cobalt Strike and Adaptix have NO native REST API: you must either run your own bridge and declare an endpoints map, or use mode=cli with a command_map. Unconfigured adapters now fail loudly instead of calling invented paths.",
   "default": "sliver",
+
   "sliver": {
     "kind": "sliver",
+    "_comment": "Real integration: runs sliver-client with an --rc resource script. Requires a sliver-client binary and operator config on the host.",
     "client_bin": "sliver-client",
     "client_args": [],
     "config_path": "${SLIVER_CLIENT_CONFIG}",
     "timeout_seconds": 60,
     "audit_log": "/workspace/c2-audit.jsonl"
   },
+
   "adaptix": {
     "kind": "adaptix",
+    "_comment": "No native REST. EITHER point base_url at a bridge you run and declare endpoints{}, OR switch to the cli example below.",
     "mode": "http",
-    "base_url": "${ADAPTIX_URL}",
-    "token_env": "ADAPTIX_API_TOKEN",
+    "base_url": "${ADAPTIX_BRIDGE_URL}",
+    "token_env": "ADAPTIX_BRIDGE_TOKEN",
     "verify_tls": true,
+    "endpoints": {
+      "_comment": "These paths are whatever YOUR bridge exposes. There is no official Adaptix REST contract to copy.",
+      "status": "/status",
+      "sessions": "/sessions",
+      "execute": "/sessions/{session}/execute"
+    },
     "timeout_seconds": 60,
     "audit_log": "/workspace/c2-audit.jsonl"
   },
+
   "cobaltstrike": {
     "kind": "cobaltstrike",
-    "mode": "http",
-    "base_url": "${CS_BRIDGE_URL}",
-    "token_env": "CS_BRIDGE_TOKEN",
-    "verify_tls": true,
+    "_comment": "No native REST. Example uses cli mode shelling out to YOUR agscript wrapper. Replace cs-task with your actual tooling; {session}/{command} are substituted.",
+    "mode": "cli",
+    "command_map": {
+      "sessions": ["cs-task", "beacons"],
+      "execute": ["cs-task", "exec", "--beacon", "{session}", "--", "{command}"],
+      "kill": ["cs-task", "kill", "--beacon", "{session}"]
+    },
     "timeout_seconds": 60,
     "audit_log": "/workspace/c2-audit.jsonl"
   },
+
   "generic": {
     "kind": "generic_http",
+    "_comment": "Fully generic bridge. You own every path in endpoints{}.",
     "mode": "http",
     "base_url": "${C2_BRIDGE_URL}",
     "token_env": "C2_BRIDGE_TOKEN",
     "verify_tls": true,
-    "timeout_seconds": 60,
     "endpoints": {
       "status": "/api/status",
       "sessions": "/api/sessions",
-      "listeners": "/api/listeners",
       "execute": "/api/sessions/{session}/execute",
-      "upload": "/api/sessions/{session}/upload",
-      "download": "/api/sessions/{session}/download",
-      "generate": "/api/generate",
       "kill": "/api/sessions/{session}/kill"
     },
     "audit_log": "/workspace/c2-audit.jsonl"
