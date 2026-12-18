@@ -43,3 +43,28 @@
 - `504 timed out`: agent unreachable or command exceeded `timeout_s + 15s`; check relay `/status`.
 - `403 outside scope`: add the exact domain/CIDR to redirector config (with authorization) or use an in-scope target.
 - `command not found`: install the tool on the redirector host or add it to the image.
+
+## Pre-engagement checklist
+
+- [ ] Written authorization covers the redirector host and every in-scope domain/CIDR.
+- [ ] `scope_domains` / `scope_cidrs` match the authorization exactly; `allow_private=false` unless private ranges are explicitly in scope.
+- [ ] `allowed_commands` is an allowlist of only the binaries the engagement needs (avoid `*`).
+- [ ] Shell strings are left off (argv-only); enable `allow_shell` only for a task that genuinely needs it.
+- [ ] Bearer token generated with `openssl rand -hex 32`, kept in env/secret storage, never committed.
+- [ ] Transport is TLS (`tls_cert`/`tls_key` or a reverse proxy/VPN); the agent/relay is never exposed unauthenticated.
+- [ ] `audit_log` path is set and writable so every action is recorded.
+
+## Deployment hardening
+
+- Bind the agent to loopback or an internal interface and front it with a TLS reverse proxy where possible.
+- Keep the redirector host patched and minimal; it sees target traffic and your tooling.
+- Scope is enforced on every exec/http/tcp/dns call and on HTTP redirects. Set `scope_domains`/`scope_cidrs` explicitly and do not rely on the private-IP guard alone — alternate encodings of an address (IPv4-mapped IPv6 such as `::ffff:127.0.0.1`, 6to4) and the unspecified address (`0.0.0.0`/`::`) are the classic ways a naive scope check gets bypassed.
+- Prefer the structured tools (`redirector_http`, `redirector_tcp`, `redirector_dns`) and `argv` over shell strings so scope and the allowlist apply cleanly.
+
+## Cleanup / teardown ledger
+
+- [ ] Stop the agent and relay processes.
+- [ ] Remove temporary configs, resource scripts, payloads and wordlists copied to the redirector host.
+- [ ] Export the audit JSONL as the engagement action ledger and attach it to the report.
+- [ ] Rotate or revoke the Bearer and agent tokens.
+- [ ] Confirm no listener or reverse poll is still running (`ps`, `ss -ltnp`).

@@ -163,3 +163,23 @@ OUT="recon-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$OUT"
 subfinder -d example.com -silent > "$OUT/subs.txt"
 httpx -l "$OUT/subs.txt" -silent -status-code -title -tech-detect -H "User-Agent: Mozilla/5.0" > "$OUT/live.txt"
 ```
+
+## 10. Historical URLs, virtual hosts and WAF/CDN
+
+```bash
+# Historical URLs from archives (check command -v first; gau/waybackurls may be absent)
+command -v gau >/dev/null && gau --subs example.com | sort -u | tee archive-urls.txt
+command -v waybackurls >/dev/null && echo example.com | waybackurls | sort -u >> archive-urls.txt
+
+# Extract parameter names from collected URLs (feed into targeted testing in scope)
+rg -o '[?&][A-Za-z0-9_\[\].-]+=' urls.txt archive-urls.txt 2>/dev/null | tr -d '?&=' | sort -u
+
+# Virtual-host / Host-header discovery against a known in-scope IP
+ffuf -u https://203.0.113.10/ -H "Host: FUZZ.example.com" -w /opt/wordlists/subdomains.txt -mc all -fs 0 -rate 20 -s
+
+# WAF/CDN fingerprint from response headers (passive; no payloads)
+curl -sS -D - -o /dev/null -A "Mozilla/5.0" https://example.com/ | rg -i 'server:|via:|x-cache|cf-ray|x-akamai|x-sucuri|x-cdn|cloudflare|akamai|fastly'
+
+# ASN -> announced netblocks (only expand testing to authorized ranges)
+whois -h whois.radb.net -- '-i origin AS64496' 2>/dev/null | rg -i '^route' | awk '{print $2}' | sort -u
+```

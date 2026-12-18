@@ -9,7 +9,7 @@ Authorized container/image targets only.
 
 ## References
 
-- `references/` — image vulnerability scan, SBOM generation, image secret scan, image misconfiguration scan and related container security notes.
+- `references/` — image vulnerability scan, SBOM generation, image secret scan, image misconfiguration scan, runtime misconfiguration & escape-surface review, and Kubernetes/orchestration security review.
 - `${SKILL_DIR}/references/` — resolved absolute path inside the worker.
 
 ## Workflow
