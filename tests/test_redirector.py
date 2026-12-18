@@ -180,5 +180,92 @@ class RedirectorReverseTunnelTests(unittest.TestCase):
         self.assertEqual(inner["agent"], "r1")
 
 
+class RedirectorScopeDenialTests(unittest.TestCase):
+    """Prove the scope and shell guards actually deny. These exercise core
+    directly (no server) so a regression that silently *allows* a blocked
+    target fails loudly here."""
+
+    def _cfg(self, **over):
+        cfg = {"allow_private": False, "scope_domains": [], "scope_cidrs": [],
+               "allowed_commands": [], "allow_shell": False}
+        cfg.update(over)
+        return cfg
+
+    def test_out_of_scope_domain_denied(self):
+        cfg = self._cfg(scope_domains=["example.com"])
+        self.assertTrue(redirector_core.check_host_scope("example.com", cfg))
+        self.assertTrue(redirector_core.check_host_scope("app.example.com", cfg))
+        for bad in ("evil.com", "notexample.com", "example.com.evil.com"):
+            with self.assertRaises(redirector_core.ScopeError, msg=bad):
+                redirector_core.check_host_scope(bad, cfg)
+
+    def test_private_ip_denied_without_allow_private(self):
+        cfg = self._cfg()
+        for bad in ("127.0.0.1", "10.0.0.5", "192.168.1.1", "169.254.1.1", "::1"):
+            with self.assertRaises(redirector_core.ScopeError, msg=bad):
+                redirector_core.check_host_scope(bad, cfg)
+        # explicit opt-in allows a private host
+        self.assertTrue(redirector_core.check_host_scope("10.0.0.5", self._cfg(allow_private=True)))
+
+    def test_ipv4_mapped_ipv6_cannot_bypass_private_guard(self):
+        cfg = self._cfg()
+        for bad in ("::ffff:127.0.0.1", "::ffff:10.0.0.5", "::ffff:169.254.0.1"):
+            with self.assertRaises(redirector_core.ScopeError, msg=bad):
+                redirector_core.check_host_scope(bad, cfg)
+
+    def test_unspecified_address_always_denied(self):
+        for bad in ("0.0.0.0", "::", "::ffff:0.0.0.0"):
+            with self.assertRaises(redirector_core.ScopeError, msg=bad):
+                redirector_core.check_host_scope(bad, self._cfg(allow_private=True))
+            with self.assertRaises(redirector_core.ScopeError, msg=bad):
+                redirector_core.check_host_scope(bad, self._cfg(scope_cidrs=["0.0.0.0/0"]))
+
+    def test_out_of_scope_ip_denied_and_cidr_enforced(self):
+        cfg = self._cfg(scope_cidrs=["203.0.113.0/24"])
+        self.assertTrue(redirector_core.check_host_scope("203.0.113.200", cfg))
+        for bad in ("203.0.114.1", "198.51.100.7", "8.8.8.8"):
+            with self.assertRaises(redirector_core.ScopeError, msg=bad):
+                redirector_core.check_host_scope(bad, cfg)
+        # a CIDR may explicitly bring an otherwise-private host into scope
+        self.assertTrue(redirector_core.check_host_scope("10.1.2.3", self._cfg(scope_cidrs=["10.1.2.0/24"])))
+
+    def test_url_scope_rejects_non_http_and_out_of_scope(self):
+        cfg = self._cfg(scope_domains=["example.com"])
+        with self.assertRaises(redirector_core.ScopeError):
+            redirector_core.check_url_scope("file:///etc/passwd", cfg)
+        with self.assertRaises(redirector_core.ScopeError):
+            redirector_core.check_url_scope("http://evil.com/x", cfg)
+        self.assertTrue(redirector_core.check_url_scope("https://example.com/x", cfg))
+
+    def test_shell_disabled_by_default(self):
+        cfg = self._cfg()
+        code, body = redirector_core.do_exec({"command": "echo hi"}, cfg)
+        self.assertEqual(code, 403, body)
+        self.assertFalse(body["ok"])
+        self.assertIn("allow_shell", body["error"])
+        # argv always works, even with shell disabled
+        code, body = redirector_core.do_exec({"argv": ["echo", "argv-ok"]}, cfg)
+        self.assertEqual(code, 200, body)
+        self.assertIn("argv-ok", body["stdout"])
+        # shell strings run only when explicitly opted in
+        code, body = redirector_core.do_exec({"command": "echo shell-ok"}, self._cfg(allow_shell=True))
+        self.assertEqual(code, 200, body)
+        self.assertIn("shell-ok", body["stdout"])
+
+    def test_allowed_commands_enforced(self):
+        cfg = self._cfg(allowed_commands=["echo"])
+        code, body = redirector_core.do_exec({"argv": ["echo", "ok"]}, cfg)
+        self.assertEqual(code, 200, body)
+        code, body = redirector_core.do_exec({"argv": ["cat", "/etc/hosts"]}, cfg)
+        self.assertEqual(code, 403, body)
+        self.assertIn("allowed_commands", body["error"])
+
+    def test_exec_denies_out_of_scope_target_in_command(self):
+        cfg = self._cfg(scope_domains=["example.com"], allow_shell=True)
+        code, body = redirector_core.do_exec({"command": "curl http://evil.com/"}, cfg)
+        self.assertEqual(code, 403, body)
+        self.assertIn("evil.com", body["error"])
+
+
 if __name__ == "__main__":
     unittest.main()
