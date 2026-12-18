@@ -1,6 +1,6 @@
 # ARTEX Arsenal Kit
 
-**The complete upgrade kit for [ARTEX](https://github.com/BaaRai/ARTEX): battle-tested skills, custom tools, MCP presets, C2 adapters, hardening rules, decoy/honeypot detection, stealth/fingerprint removal and a cross-platform installer for Windows, macOS and Linux.**
+**An add-on kit for [ARTEX](https://github.com/BaaRai/ARTEX): offensive-methodology skills, custom tools, MCP presets, C2 adapters, hardening rules, decoy/honeypot detection, stealth/fingerprint removal and a cross-platform installer for Windows, macOS and Linux. Authorized testing only; not independently audited — verify before use.**
 
 ![ARTEX platform](assets/artex-platform.png)
 
@@ -17,7 +17,7 @@ ARTEX is already a strong autonomous offensive-security platform, but a fresh ch
 - **12 MCP presets + examples** — neurosploit, rea, IDA Pro, Ghidra, radare2, Binary Ninja, Frida, Burp, Metasploit, C2 adapters and redirector/redirector-relay, plus runner profile and HTTP MCP templates.
 - **6 idempotent hardening rules** — approval/deny tripwires for third-party code, package installation, remote shell piping, ARTEX key/DSN access and ArtexPot-style decoy/honeypot artifact execution.
 - **4 environment profiles** — `balanced`, `stealth`, `lab` and `opsec`, with a fingerprint audit and a `strip-fingerprints` setup command.
-- **C2 adapters** — SliverC2, AdaptixC2, Cobalt Strike and generic HTTP bridges with CLI + MCP server, audit logging and cleanup ledger.
+- **C2 adapters** — Sliver works natively through `sliver-client`; Adaptix, Cobalt Strike and generic targets require an operator-supplied REST bridge (explicit `endpoints` map) or `mode=cli` `command_map`, with CLI + MCP server, audit logging and cleanup ledger.
 - **Decoy/honeypot detection** — ArtexPot indicators, generic honeypot/canary patterns, `decoy_detect` tool, skill and OPSEC profile.
 - **Redirector / tunnel** — direct MCP+HTTP execution hop in front of the target or C2-style reverse long-poll tunnel via relay, with server-side output filtering to cut latency and tokens.
 - **Cross-platform installer** — `install.sh` (macOS/Linux), `install.ps1` (Windows) and `scripts/artex_kit.py` (Python 3.9+, stdlib only).
@@ -220,10 +220,10 @@ MCP presets are created **disabled** by default so discovery never fails before 
 `c2/` ships a dependency-free adapter framework plus an MCP stdio server:
 
 - `c2/c2_adapter.py` — `status`, `sessions`, `listeners`, `execute`, `upload`, `download`, `generate`, `kill` with JSON output and an audit JSONL ledger.
-- `c2/adapters/sliver.py` — Sliver client resource-script adapter.
-- `c2/adapters/adaptix.py` — AdaptixC2 HTTP REST bridge or configurable CLI mode.
-- `c2/adapters/cobaltstrike.py` — Cobalt Strike HTTP bridge or configurable CLI mode.
-- `c2/adapters/generic_http.py` — generic REST bridge for Mythic/Havoc/Metasploit/custom frameworks.
+- `c2/adapters/sliver.py` — Sliver client resource-script adapter (native: drives `sliver-client`).
+- `c2/adapters/adaptix.py` — AdaptixC2. **No native REST API**: ships no built-in endpoints and fails loudly until you declare an `endpoints` map for a bridge you run, or use `mode=cli` with a `command_map`.
+- `c2/adapters/cobaltstrike.py` — Cobalt Strike. **No native REST API** (operators drive it via GUI/Aggressor Script): ships no built-in endpoints and fails loudly until you supply a bridge `endpoints` map or a `mode=cli` `command_map`.
+- `c2/adapters/generic_http.py` — generic REST bridge for Mythic/Havoc/Metasploit/custom frameworks (you own every path in `endpoints`).
 - `c2/c2_mcp_server.py` — MCP tools `c2_status`, `c2_sessions`, `c2_listeners`, `c2_execute`, `c2_upload`, `c2_download`, `c2_generate`, `c2_kill`.
 - `c2/c2-config.example.json` + `c2/configs/*.example.json` — env-placeholder configs (no hard-coded secrets).
 

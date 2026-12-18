@@ -1,7 +1,7 @@
 {
   "name": "artex-arsenal-kit",
-  "version": "1.2.0",
-  "description": "Complete upgrade kit for ARTEX: offensive skills, custom tools, MCP presets, C2 adapters, redirector/tunnel, hardening rules, decoy/honeypot detection, stealth/fingerprint removal and a cross-platform installer for Windows, macOS and Linux.",
+  "version": "0.1.0",
+  "description": "Add-on kit for ARTEX (authorized testing only): offensive-methodology skills, stdlib tool wrappers, MCP presets, a scope-enforcing redirector, C2 adapters (Sliver works natively via sliver-client; Cobalt Strike and Adaptix require an operator-supplied bridge or CLI command_map), hardening/intercept rules and a cross-platform installer. Not independently audited; verify before use.",
   "artex_upstream": "https://github.com/BaaRai/ARTEX",
   "license": "MIT",
   "skills": [

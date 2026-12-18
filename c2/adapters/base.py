@@ -90,11 +90,40 @@ class Adapter:
 
 class EndpointAdapter(Adapter):
     default_endpoints = {}
+    # Human-readable framework name and an honest note about how it is really
+    # reachable. Subclasses for frameworks that expose NO native REST API leave
+    # default_endpoints empty and set framework_note, so actions fail loudly
+    # instead of POSTing to invented paths.
+    framework = "generic HTTP/CLI bridge"
+    framework_note = ""
 
     def endpoints(self):
         eps = dict(self.default_endpoints)
         eps.update(self.cfg.get("endpoints") or {})
         return eps
+
+    def _ensure_configured(self, action):
+        """Refuse to act unless the operator has actually wired this action to a
+        real transport. Prevents the adapter from pretending a framework has an
+        endpoint it does not."""
+        mode = str(self.cfg.get("mode", "http")).lower()
+        if mode == "cli":
+            if not (self.cfg.get("command_map") or {}).get(action):
+                raise C2Error(
+                    "%s (%s): cli mode needs command_map[%r]. %s"
+                    % (self.name, self.framework, action, self.framework_note)
+                )
+            return
+        if not self.cfg.get("base_url"):
+            raise C2Error(
+                "%s (%s): base_url is not configured. %s"
+                % (self.name, self.framework, self.framework_note)
+            )
+        if not self.endpoints().get(action):
+            raise C2Error(
+                "%s (%s): no endpoint configured for %r. %s"
+                % (self.name, self.framework, action, self.framework_note)
+            )
 
     def token(self):
         env_name = self.cfg.get("token_env")
@@ -152,6 +181,7 @@ class EndpointAdapter(Adapter):
         return None
 
     def _http_or_cli(self, action, method, values=None, payload=None, cli_values=None):
+        self._ensure_configured(action)
         if str(self.cfg.get("mode", "http")).lower() == "cli":
             argv = self.cli_map(action, cli_values or values or {})
             if argv is None:
