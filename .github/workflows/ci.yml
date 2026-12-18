@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-test:
+    # Pinned to the 22.04 LTS image: ubuntu-latest has rolled to 26.04, whose
+    # setup-python manifest no longer ships a prebuilt CPython 3.9 (x64), and the
+    # kit targets Python 3.9+. 22.04 provides the full 3.9..3.12 range.
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.12"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Validate kit (skills, tools, presets, rules, secrets)
+        run: python3 scripts/artex_kit.py validate
+
+      - name: Install pytest
+        run: python3 -m pip install --upgrade pip pytest
+
+      - name: Run tests
+        run: python3 -m pytest tests/ -v
