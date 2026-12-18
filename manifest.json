@@ -16,6 +16,7 @@
     "c2-operations",
     "cloud-and-infra-security",
     "code-audit-playbooks",
+    "container-escape-assessment",
     "container-security-playbooks",
     "cve-research-fingerprint",
     "decoy-honeypot-detection",

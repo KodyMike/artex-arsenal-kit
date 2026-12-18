@@ -12,7 +12,7 @@
 
 ARTEX is already a strong autonomous offensive-security platform, but a fresh checkout ships a small default skill set, no custom recon/exploitation tools, no MCP presets beyond the browser, and no stealth baseline. This kit upgrades an existing ARTEX installation without forking or patching the core:
 
-- **29 skills** — web/API pentest, end-to-end pentest, internal network, Active Directory, mobile, cloud/infrastructure, reverse engineering, exploit development, CVE research from fingerprint, web exploitation, post-exploitation, AI red teaming, red-team operations, recon one-liners, C2 operations, redirector operations, code audit, container security, vulnerability playbooks, decoy/honeypot detection and stealth/fingerprint control.
+- **30 skills** — web/API pentest, end-to-end pentest, internal network, Active Directory, mobile, cloud/infrastructure, reverse engineering, exploit development, CVE research from fingerprint, web exploitation, post-exploitation, AI red teaming, red-team operations, recon one-liners, C2 operations, redirector operations, code audit, container security, vulnerability playbooks, decoy/honeypot detection and stealth/fingerprint control.
 - **29 custom tools** — safe Python wrappers around bundled CLI tools plus pure-stdlib HTTP, TLS, JWT, GraphQL, CORS, CVE lookup, tech fingerprint, takeover/AXFR checks, SSTI/XSS/redirect probes, secret scan, S3 exposure check, payload encoding, hash identification and an ArtexPot-style decoy/honeypot detector — all with realistic browser User-Agents and conservative defaults.
 - **12 MCP presets + examples** — neurosploit, rea, IDA Pro, Ghidra, radare2, Binary Ninja, Frida, Burp, Metasploit, C2 adapters and redirector/redirector-relay, plus runner profile and HTTP MCP templates.
 - **6 idempotent hardening rules** — approval/deny tripwires for third-party code, package installation, remote shell piping, ARTEX key/DSN access and ArtexPot-style decoy/honeypot artifact execution.
@@ -108,7 +108,7 @@ Useful flags: `--artex-dir PATH`, `--api-url URL`, `--token JWT`, `--token-file 
 
 State is recorded in `<artex>/.artex-arsenal-kit.json`; `.env` backups are written next to `.env` as `.env.arsenal.bak-<timestamp>`; conflicting skills (with `--force`) are backed up under `<artex>/.arsenal-backups/`.
 
-## Skills (29)
+## Skills (30)
 
 ### Web, API and bug bounty
 
@@ -131,6 +131,7 @@ State is recorded in `<artex>/.artex-arsenal-kit.json`; `.env` backups are writt
 - `code-audit-playbooks` — source-to-sink audit playbooks by class and language/framework.
 - `reverse-engineering-playbook` — RE workflow plus investigation prompt library; routes to `rea`, `ghidra`, `patch-diff`.
 - `container-security-playbooks` — image vuln/SBOM/secret/misconfig/escape playbooks.
+- `container-escape-assessment` — assessment-only review of the container-escape surface on an authorized target (read-only indicators, ranked findings, remediation); breakout is a separate approval-gated step.
 - `vulnerability-playbooks` — large searchable reference library of vulnerability-class playbooks (280+ notes).
 
 ### Offensive workflow, CVE, exploit dev, recon and C2
