@@ -12,7 +12,7 @@
 
 ARTEX is already a strong autonomous offensive-security platform, but a fresh checkout ships a small default skill set, no custom recon/exploitation tools, no MCP presets beyond the browser, and no stealth baseline. This kit upgrades an existing ARTEX installation without forking or patching the core:
 
-- **31 skills** — web/API pentest, end-to-end pentest, internal network, Active Directory, mobile, cloud/infrastructure, reverse engineering, exploit development, CVE research from fingerprint, web exploitation, post-exploitation, AI red teaming, red-team operations, recon one-liners, C2 operations, redirector operations, code audit, container security, macOS endpoint assessment, vulnerability playbooks, decoy/honeypot detection and stealth/fingerprint control.
+- **35 skills** — web/API pentest, end-to-end pentest, internal network, Active Directory, mobile, cloud/infrastructure, reverse engineering, exploit development, CVE research from fingerprint, web exploitation, post-exploitation, AI red teaming, red-team operations, recon one-liners, C2 operations, redirector operations, code audit, container security, macOS endpoint assessment, macOS privesc and persistence, macOS credential exposure, macOS defense/telemetry posture, macOS vuln research and Apple disclosure, vulnerability playbooks, decoy/honeypot detection and stealth/fingerprint control.
 - **29 custom tools** — safe Python wrappers around bundled CLI tools plus pure-stdlib HTTP, TLS, JWT, GraphQL, CORS, CVE lookup, tech fingerprint, takeover/AXFR checks, SSTI/XSS/redirect probes, secret scan, S3 exposure check, payload encoding, hash identification and an ArtexPot-style decoy/honeypot detector — all with realistic browser User-Agents and conservative defaults.
 - **12 MCP presets + examples** — neurosploit, rea, IDA Pro, Ghidra, radare2, Binary Ninja, Frida, Burp, Metasploit, C2 adapters and redirector/redirector-relay, plus runner profile and HTTP MCP templates.
 - **6 idempotent hardening rules** — approval/deny tripwires for third-party code, package installation, remote shell piping, ARTEX key/DSN access and ArtexPot-style decoy/honeypot artifact execution.
@@ -108,7 +108,7 @@ Useful flags: `--artex-dir PATH`, `--api-url URL`, `--token JWT`, `--token-file 
 
 State is recorded in `<artex>/.artex-arsenal-kit.json`; `.env` backups are written next to `.env` as `.env.arsenal.bak-<timestamp>`; conflicting skills (with `--force`) are backed up under `<artex>/.arsenal-backups/`.
 
-## Skills (31)
+## Skills (35)
 
 ### Web, API and bug bounty
 
@@ -133,6 +133,10 @@ State is recorded in `<artex>/.artex-arsenal-kit.json`; `.env` backups are writt
 - `container-security-playbooks` — image vuln/SBOM/secret/misconfig/escape playbooks.
 - `container-escape-assessment` — assessment-only review of the container-escape surface on an authorized target (read-only indicators, ranked findings, remediation); breakout is a separate approval-gated step.
 - `macos-endpoint-assessment` — assessment-only review of a macOS endpoint's host posture (SIP, Gatekeeper/XProtect, FileVault, TCC, firewall, sharing, persistence, local admin, MDM, patch/CVE gap); read-only indicators, ranked findings, remediation.
+- `macos-privesc-persistence-assessment` — assessment-only review of a macOS endpoint's local privilege-escalation and persistence surface (SUID, writable LaunchDaemons, dylib/PATH hijack, sudo, privileged helpers, autostart locations) with a human-in-the-loop model for the parts that need sign-off; read-only indicators, ranked findings, remediation.
+- `macos-credential-exposure-assessment` — assessment-only review of *where* credentials/secrets live on a macOS endpoint and whether they are protected (Keychain/ACLs, SSH keys, cloud/CLI creds, browser stores, dotfiles/history/env); metadata-only exposure assessment with a strict no-read/no-dump HITL boundary.
+- `macos-defense-telemetry-posture` — read-only, blue-team-framed review of which protections and logging are present and whether they would record activity (MDM, EDR, Endpoint Security, XProtect, unified logging, OpenBSM audit, firewall logging, Gatekeeper); reports coverage gaps, never evades controls.
+- `macos-vuln-research-disclosure` — methodology for authorized research on Apple's security boundaries (TCC, SIP, Gatekeeper, sandbox, XPC/entitlements, dylib loading) aimed at coordinated disclosure to Apple: attack-surface mapping, prior bypass classes by CVE, lab + instrumentation, HITL before any PoC trips a control, and the Apple Security Bounty process. No shipped exploits, dumping, implants, or evasion.
 - `vulnerability-playbooks` — large searchable reference library of vulnerability-class playbooks (280+ notes).
 
 ### Offensive workflow, CVE, exploit dev, recon and C2
