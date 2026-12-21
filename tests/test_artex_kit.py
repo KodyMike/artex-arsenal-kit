@@ -158,6 +158,7 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual(code, 302)
         finally:
             srv.shutdown()
+            srv.server_close()
 
 
 class ToolScriptTests(unittest.TestCase):
@@ -254,6 +255,7 @@ class ToolScriptTests(unittest.TestCase):
             self.assertIn("missing_security_headers", out)
         finally:
             srv.shutdown()
+            srv.server_close()
 
     def test_all_script_tools_smoke(self):
         for name in kit.load_manifest()["custom_tools"]:
@@ -345,6 +347,7 @@ class C2AdapterTests(unittest.TestCase):
                 self.assertEqual(entries[1]["action"], "execute")
             finally:
                 srv.shutdown()
+                srv.server_close()
 
     def test_sliver_adapter_resource_script(self):
         with tempfile.TemporaryDirectory() as td:
