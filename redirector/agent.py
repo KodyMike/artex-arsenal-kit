@@ -24,6 +24,7 @@ def auth_ok(header, token):
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "artex-redirector/1.0"
+    timeout = 30
 
     def log_message(self, fmt, *args):
         pass
@@ -123,6 +124,7 @@ def make_server(cfg):
     tls_key = cfg.get("tls_key")
     if tls_cert and tls_key:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         ctx.load_cert_chain(certfile=tls_cert, keyfile=tls_key)
         srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
     return srv
@@ -133,11 +135,15 @@ def run_reverse(cfg, relay_url, agent_name, token):
     poll_url = relay + "/agent/poll?" + urllib.parse.urlencode({"name": agent_name, "timeout": 25})
     result_url = relay + "/agent/result"
     headers = {"Authorization": "Bearer " + token, "User-Agent": "artex-redirector-agent/1.0"}
+    ssl_ctx = None
+    ca_cert = cfg.get("relay_ca_cert")
+    if ca_cert:
+        ssl_ctx = ssl.create_default_context(cafile=ca_cert)
     print("[redirector] reverse tunnel polling %s as %s" % (relay, agent_name), file=sys.stderr)
     while True:
         req = urllib.request.Request(poll_url, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=40) as resp:
+            with urllib.request.urlopen(req, timeout=40, context=ssl_ctx) as resp:
                 if resp.status == 204:
                     continue
                 job = json.loads(resp.read().decode("utf-8", "replace") or "{}")
@@ -164,7 +170,7 @@ def run_reverse(cfg, relay_url, agent_name, token):
         result = {"job_id": job_id, "status": status, "body": body}
         try:
             r = urllib.request.Request(result_url, data=json.dumps(result).encode(), method="POST", headers=dict(headers, **{"Content-Type": "application/json"}))
-            with urllib.request.urlopen(r, timeout=20) as _:
+            with urllib.request.urlopen(r, timeout=20, context=ssl_ctx) as _:
                 pass
         except Exception as ex:
             print("[redirector] result post failed for %s: %s" % (job_id, ex), file=sys.stderr)
